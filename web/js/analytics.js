@@ -6,7 +6,7 @@ const origin = 'https://arco.apps.mayankraj.com';
 export function startAnalytics(browser, id) {
   const { document, location, navigator } = browser;
   if (location.origin !== origin || !['/', '/index.html'].includes(location.pathname)) return;
-  if (!/^G-[A-Z0-9]{10}$/.test(id) || navigator.globalPrivacyControl || navigator.doNotTrack === '1') return;
+  if (!/^G-[A-Z0-9]{10}$/.test(id) || navigator.globalPrivacyControl) return;
   if (browser['ga-disable-' + id]) return;
 
   browser.dataLayer ??= [];
