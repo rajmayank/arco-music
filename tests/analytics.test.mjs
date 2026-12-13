@@ -33,13 +33,13 @@ test('a production build stays silent on copies, previews, alternate paths and l
   }
 });
 
-test('no tag without a release ID or when the browser opts out', () => {
+test('no tag without a release ID, with Global Privacy Control or with the GA opt-out', () => {
   for (const value of [undefined, '', 'G-invalid', id + '&extra=1']) {
     const { browser, scripts } = fixture();
     assert.equal(startAnalytics(browser, value), undefined);
     assert.equal(scripts.length, 0);
   }
-  for (const signal of [{ globalPrivacyControl: true }, { doNotTrack: '1' }, { ['ga-disable-' + id]: true }]) {
+  for (const signal of [{ globalPrivacyControl: true }, { ['ga-disable-' + id]: true }]) {
     const { browser, scripts, commands } = fixture();
     Object.assign(browser.navigator, signal);
     Object.assign(browser, signal);
@@ -47,6 +47,21 @@ test('no tag without a release ID or when the browser opts out', () => {
     assert.deepEqual(scripts, []);
     assert.deepEqual(commands(), []);
   }
+});
+
+test('legacy DNT still queues a cookieless page view and respects Global Privacy Control', () => {
+  const { browser, scripts, commands } = fixture();
+  browser.navigator.doNotTrack = '1';
+  browser.navigator.globalPrivacyControl = true;
+  assert.equal(startAnalytics(browser, id), undefined);
+  assert.deepEqual(scripts, []);
+  assert.deepEqual(commands(), []);
+
+  browser.navigator.globalPrivacyControl = false;
+  startAnalytics(browser, id);
+  assert.equal(scripts.length, 1);
+  assert.equal(commands()[0][2].analytics_storage, 'denied');
+  assert.deepEqual(commands().filter(([cmd]) => cmd === 'event'), [['event', 'page_view', { send_to: id }]]);
 });
 
 test('storage denial precedes configuration and a single sanitized page view', () => {
