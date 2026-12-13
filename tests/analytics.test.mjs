@@ -49,7 +49,7 @@ test('no tag without a release ID, with Global Privacy Control or with the GA op
   }
 });
 
-test('legacy DNT still queues a cookieless page view and respects Global Privacy Control', () => {
+test('legacy DNT still enables a cookieless page view and respects Global Privacy Control', () => {
   const { browser, scripts, commands } = fixture();
   browser.navigator.doNotTrack = '1';
   browser.navigator.globalPrivacyControl = true;
@@ -61,21 +61,24 @@ test('legacy DNT still queues a cookieless page view and respects Global Privacy
   startAnalytics(browser, id);
   assert.equal(scripts.length, 1);
   assert.equal(commands()[0][2].analytics_storage, 'denied');
-  assert.deepEqual(commands().filter(([cmd]) => cmd === 'event'), [['event', 'page_view', { send_to: id }]]);
+  assert.equal(commands().find(([cmd]) => cmd === 'config')[2].send_page_view, true);
 });
 
-test('storage denial precedes configuration and a single sanitized page view', () => {
+test('repeated initialization uses one tag and one automatic page view per document', () => {
   const { browser, scripts, commands } = fixture(origin + '/?key=private-token#private-note');
-  startAnalytics(browser, id);
+  const practice = startAnalytics(browser, id);
+  assert.equal(typeof practice, 'function');
+  browser.location.hash = '#tuner';
+  assert.equal(startAnalytics(browser, id), practice);
   const messages = commands();
   assert.deepEqual(messages[0], ['consent', 'default', {
     analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied',
   }]);
   assert.deepEqual(messages.filter(([cmd]) => cmd === 'config'), [['config', id, {
-    allow_google_signals: false, allow_ad_personalization_signals: false, send_page_view: false,
+    allow_google_signals: false, allow_ad_personalization_signals: false, send_page_view: true,
     page_location: origin + '/', page_referrer: '', page_title: 'Arco',
   }]]);
-  assert.deepEqual(messages.filter(([cmd]) => cmd === 'event'), [['event', 'page_view', { send_to: id }]]);
+  assert.deepEqual(messages.filter(([cmd]) => cmd === 'event'), []);
   assert.doesNotMatch(JSON.stringify(messages), /private|granted|user_id|client_id/);
   assert.deepEqual(scripts, [{
     name: 'script', async: true, referrerPolicy: 'no-referrer',
@@ -89,7 +92,6 @@ test('practice sends only a known instrument even when the external tag never lo
   for (const name of ['violin', 'viola', 'cello']) practice(name, { midi: 62, accuracy: 98 });
   for (const unknown of ['D4', '__proto__', 'violin?midi=62', ['cello'], null, { midi: 62 }]) practice(unknown);
   assert.deepEqual(commands().filter(([cmd]) => cmd === 'event'), [
-    ['event', 'page_view', { send_to: id }],
     ...['violin', 'viola', 'cello'].map((instrument) => ['event', 'practice_start', { send_to: id, instrument }]),
   ]);
 });
