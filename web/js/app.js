@@ -76,6 +76,11 @@ audio.setThreshold(settings.threshold);
 
 const $ = (selector) => document.querySelector(selector);
 const app = $('#app');
+const film = $('.film');
+const player = film.querySelector('video');
+const filmPlay = film.querySelector('.film-play');
+const filmLink = film.querySelector('a');
+const isFilmLink = () => location.hash === '#film' || location.hash === '#film-vertical';
 const now = () => performance.now();
 const instrument = () => INSTRUMENTS[settings.instrument];
 const defaultNote = () => instrument().strings.find((string) => string.name === 'A').midi;
@@ -353,7 +358,10 @@ function render(focus) {
   };
   app.innerHTML = `<div class="shell ${focusMode ? 'focused' : ''}">${header()}
     <main>${renderError()}${screens[view]()}</main>
-    <footer>${icon('shield')} Audio stays on your device.</footer></div>
+    <footer>
+      <span>${icon('shield')} Audio stays on your device.</span>
+      <button data-action="film" aria-haspopup="dialog">${icon('play')} Watch the film <span>0:36</span></button>
+    </footer></div>
     <div id="modal-root"></div><div id="announcer" class="sr-only" role="status"></div>`;
   staffKey = boardKey = '';
   lastDraw = -Infinity;
@@ -1012,6 +1020,62 @@ function settingsForm() {
     <p class="settings-footnote">Changing instrument, session length, or note matching starts a new session. Completed practice stays saved.</p><div class="modal-footer"><button class="primary" data-action="save-settings">Save settings ${icon('check')}</button></div>`;
 }
 
+function resetFilm() {
+  player.pause();
+  player.controls = false;
+  player.removeAttribute('src');
+  player.removeAttribute('poster');
+  player.load();
+}
+
+function openFilm(fromFooter = false) {
+  if (modal) closeModal();
+  if (film.open) resetFilm();
+  pause();
+  disconnectMic();
+  render();
+  const vertical = fromFooter ? matchMedia('(orientation: portrait)').matches : location.hash === '#film-vertical';
+  const path = vertical ? './assets/film/first-light-vertical' : './assets/film/first-light';
+  film.classList.toggle('vertical', vertical);
+  film.querySelector('p').hidden = true;
+  filmLink.href = path + '.mp4';
+  player.poster = path + '.jpg';
+  filmPlay.hidden = false;
+  if (!film.open) film.showModal();
+  if (fromFooter) playFilm();
+  else filmPlay.focus({ preventScroll: true });
+}
+
+function playFilm() {
+  if (!player.hasAttribute('src')) player.src = filmLink.href;
+  player.controls = true;
+  filmPlay.hidden = true;
+  player.focus();
+  player.play().catch(() => {
+    if (film.open && !player.error && player.paused) {
+      player.controls = false;
+      filmPlay.hidden = false;
+      filmPlay.focus();
+    }
+  });
+}
+
+filmPlay.addEventListener('click', playFilm);
+player.addEventListener('error', () => {
+  if (!film.open) return;
+  filmPlay.hidden = true;
+  film.querySelector('p').hidden = false;
+});
+film.addEventListener('click', (event) => {
+  if (event.target === film || event.target.closest('.icon-button')) film.close();
+});
+film.addEventListener('close', () => {
+  resetFilm();
+  const linked = isFilmLink();
+  if (linked) window.history.replaceState(null, '', '#' + view);
+  $(linked ? '[data-action=start]' : '[data-action=film]')?.focus({ preventScroll: true });
+});
+
 function showModal(type) {
   const refresh = micBusy || armed || isPlaying() || previewIndex !== null;
   if (micBusy) disconnectMic();
@@ -1273,6 +1337,9 @@ async function handleAction(button) {
     case 'close-modal':
       closeModal();
       break;
+    case 'film':
+      openFilm(true);
+      break;
     case 'exercise':
     case 'duration':
     case 'beat':
@@ -1338,6 +1405,7 @@ app.addEventListener('change', (event) => {
   }
 });
 document.addEventListener('keydown', (event) => {
+  if (film.open) return;
   if (modal) {
     if (event.key === 'Escape') {
       closeModal();
@@ -1391,13 +1459,18 @@ window.addEventListener('arco-theme-change', () => {
   button.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
   button.setAttribute('aria-label', button.title);
 });
-window.addEventListener('hashchange', () => navigate(navigateHash(), false));
+window.addEventListener('hashchange', () => {
+  if (isFilmLink()) return openFilm();
+  if (film.open) film.close();
+  navigate(navigateHash(), false);
+});
 window.addEventListener('resize', () => {
   staffKey = boardKey = '';
   updateScreen();
 });
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) return;
+  if (film.open) return player.pause();
   pause();
   disconnectMic();
   render();
@@ -1413,4 +1486,5 @@ setInterval(() => {
   if (!document.hidden && (isPlaying() || audio.isRunning || sounding !== null || now() - lastHitAt < 800))
     updateScreen();
 }, 100);
-render();
+if (isFilmLink()) openFilm();
+else render();
