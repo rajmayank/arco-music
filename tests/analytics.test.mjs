@@ -49,49 +49,62 @@ test('no tag without a release ID, with Global Privacy Control or with the GA op
   }
 });
 
-test('legacy DNT still enables a cookieless page view and respects Global Privacy Control', () => {
+test('legacy DNT alone does not disable analytics, but Global Privacy Control does', () => {
   const { browser, scripts, commands } = fixture();
   browser.navigator.doNotTrack = '1';
   browser.navigator.globalPrivacyControl = true;
-  assert.equal(startAnalytics(browser, id), undefined);
+  startAnalytics(browser, id);
   assert.deepEqual(scripts, []);
   assert.deepEqual(commands(), []);
 
   browser.navigator.globalPrivacyControl = false;
   startAnalytics(browser, id);
   assert.equal(scripts.length, 1);
-  assert.equal(commands()[0][2].analytics_storage, 'denied');
   assert.equal(commands().find(([cmd]) => cmd === 'config')[2].send_page_view, true);
 });
 
-test('repeated initialization uses one tag and one automatic page view per document', () => {
+test('one page view per production document with advertising off and no practice hook', () => {
   const { browser, scripts, commands } = fixture(origin + '/?key=private-token#private-note');
-  const practice = startAnalytics(browser, id);
-  assert.equal(typeof practice, 'function');
+  assert.equal(startAnalytics(browser, id), undefined);
   browser.location.hash = '#tuner';
-  assert.equal(startAnalytics(browser, id), practice);
+  startAnalytics(browser, id);
   const messages = commands();
   assert.deepEqual(messages[0], ['consent', 'default', {
-    analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied',
+    ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied',
   }]);
-  assert.deepEqual(messages.filter(([cmd]) => cmd === 'config'), [['config', id, {
-    allow_google_signals: false, allow_ad_personalization_signals: false, send_page_view: true,
-    page_location: origin + '/', page_referrer: '', page_title: 'Arco',
-  }]]);
-  assert.deepEqual(messages.filter(([cmd]) => cmd === 'event'), []);
-  assert.doesNotMatch(JSON.stringify(messages), /private|granted|user_id|client_id/);
+  assert.deepEqual(messages.slice(1, 3), [
+    ['set', 'ads_data_redaction', true],
+    ['set', 'url_passthrough', false],
+  ]);
+  // These fields must be set before the tag can send its first request.
+  assert.deepEqual(messages[3], ['set', {
+    allow_google_signals: false, allow_ad_personalization_signals: false,
+    cookie_domain: browser.location.hostname, cookie_prefix: 'arco', cookie_expires: 0,
+    page_location: origin + '/', page_referrer: 'https://example.org/',
+    page_title: 'Arco',
+  }]);
+  assert.equal(messages[4][0], 'js');
+  assert.deepEqual(messages.slice(5), [['config', id, { send_page_view: true }]]);
+  assert.doesNotMatch(JSON.stringify(messages), /private|user_id|client_id|instrument|practice_start/);
   assert.deepEqual(scripts, [{
     name: 'script', async: true, referrerPolicy: 'no-referrer',
     src: 'https://www.googletagmanager.com/gtag/js?id=' + id,
   }]);
 });
 
-test('practice sends only a known instrument even when the external tag never loads', () => {
-  const { browser, commands } = fixture(origin + '/index.html');
-  const practice = startAnalytics(browser, id);
-  for (const name of ['violin', 'viola', 'cello']) practice(name, { midi: 62, accuracy: 98 });
-  for (const unknown of ['D4', '__proto__', 'violin?midi=62', ['cello'], null, { midi: 62 }]) practice(unknown);
-  assert.deepEqual(commands().filter(([cmd]) => cmd === 'event'), [
-    ...['violin', 'viola', 'cello'].map((instrument) => ['event', 'practice_start', { send_to: id, instrument }]),
-  ]);
+test('referrals include only external HTTP(S) sites and never source URLs or tokens', () => {
+  for (const [referrer, expected] of [
+    ['https://example.com:9443/user?token=secret#fragment', 'https://example.com/'],
+    ['http://user:pass@news.example.org/story', 'http://news.example.org/'],
+    ['https://github.com/rajmayank/arco-music', 'https://github.com/'],
+    [origin + '/index.html#tuner', ''],
+    ['', ''], ['invalid', ''], ['file:///private', ''], ['android-app://example.org', ''],
+  ]) {
+    const { browser, commands } = fixture(origin + '/index.html');
+    browser.document.referrer = referrer;
+    startAnalytics(browser, id);
+    const config = commands().find(([cmd, value]) => cmd === 'set' && typeof value === 'object')[1];
+    assert.equal(config.page_referrer, expected);
+    assert.equal(config.page_location, origin + '/');
+  }
 });
