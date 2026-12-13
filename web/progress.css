@@ -1,0 +1,66 @@
+.journal { font-variant-numeric: tabular-nums; }
+.journal h2 { font: 480 29px/1.12 var(--serif); letter-spacing: -.035em; }
+.journal ol { list-style: none; margin: 0; padding: 0; }
+.journal-actions { display: flex; align-items: center; gap: 10px; }
+.journal-actions button { flex-shrink: 0; }
+.journal .journal-empty {
+  padding: clamp(30px, 5vw, 68px);
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  background: linear-gradient(90deg, var(--paper) 5%, color-mix(in srgb, var(--paper) 93%, transparent) 30%, transparent 68%),
+    url('./assets/lake.jpg') right center / cover no-repeat;
+}
+.journal-empty h2 { font-size: clamp(32px, 3.2vw, 45px); }
+.journal-empty p, .journal-next p { color: var(--soft-ink); line-height: 1.6; margin: 12px 0 24px; max-width: 36ch; }
+.journal-totals { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 0 24px; padding: 24px 0; border-block: 1px solid var(--line); }
+.journal-totals div + div { padding-left: 12%; border-left: 1px solid var(--line); }
+.journal-totals dt, .journal-week-title span, .journal-log p, .journal small { font-size: 13px; color: var(--muted); }
+.journal-totals dd { margin: 9px 0 0; font: 470 clamp(28px, 3.2vw, 42px)/1 var(--serif); letter-spacing: -.035em; }
+.journal-insights { display: grid; grid-template-columns: 1.45fr 1fr; gap: 20px; }
+.journal-insights section { padding: 28px; border-radius: 18px; }
+.journal-week { display: flex; flex-direction: column; justify-content: space-between; gap: 22px; background: var(--paper); border: 1px solid var(--line); }
+.journal-week-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.journal-week-days { display: grid; grid-template-columns: repeat(7,minmax(0, 1fr)); min-height: 128px; }
+.journal-week-days li { display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 4px; color: var(--muted); font-size: 12px; }
+.journal-week-days b { font-size: 13px; color: var(--soft-ink); font-weight: 500; }
+.journal-week-days li:last-child b { color: var(--accent); font-weight: 700; }
+.journal-bar { display: block; width: min(60%, 36px); margin-bottom: 10px; border-radius: 6px 6px 2px 2px; background: var(--accent); }
+.journal-next { background: var(--wash); }
+.journal-label { display: block; font-size: 11px; font-weight: 650; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
+.journal-next p { font-size: 14px; margin: 8px 0 18px; max-width: 44ch; }
+.journal .journal-next button { background: var(--paper); }
+.journal-log { margin-top: 36px; }
+.journal-log p { line-height: 1.6; margin: 6px 0 20px; }
+.journal-row { display: grid; align-items: center; grid-template-columns: 2fr repeat(4, 1fr) auto; gap: 14px; border-top: 1px solid var(--line); padding: 17px 0; }
+.journal-row strong { font-weight: 600; }
+.journal-row > span { display: flex; flex-direction: column-reverse; gap: 5px; }
+.journal-row small { display: block; font-size: 12px; }
+.journal-row > div small { margin-top: 4px; }
+.journal-log summary { padding: 18px 0; color: var(--accent); font-weight: 550; cursor: pointer; }
+[data-theme="dark"] .journal-empty { background-color: var(--paper); background-blend-mode: normal, soft-light; }
+@media (max-width: 830px) {
+  .journal-insights { grid-template-columns: 1fr; gap: 14px; }
+  .journal-insights section { padding: 22px; }
+  .journal-next p { max-width: none; }
+  .journal-week { gap: 12px; }
+  .journal .journal-empty {
+    padding: 32px 26px max(175px, 33vw);
+    background-image: linear-gradient(var(--paper) 49%, transparent 80%), url('./assets/lake.jpg');
+    background-size: cover, auto 52%;
+    background-position: center, 70% 100%;
+    background-color: var(--paper);
+  }
+  .journal-empty p { max-width: 43ch; }
+}
+@media (max-width: 660px) {
+  .journal .page-heading { flex-wrap: wrap; gap: 14px; }
+  .journal-totals { grid-template-columns: 1fr 1fr; row-gap: 20px; }
+  .journal-totals div:nth-child(3) { border: 0; padding: 0; }
+  .journal-row { grid-template-columns: repeat(4, 1fr); gap: 12px 5px; font-size: 14px; }
+  .journal-row > div { grid-column: 1/4; }
+  .journal-row button { grid-area: 1/4; justify-self: end; }
+  .journal .journal-week { padding: 20px 12px; }
+  .journal-week-title { margin-inline: 5px; }
+  .journal-week-days li, .journal-row small { font-size: 11px; }
+  .journal-week-days b { font-size: 12px; }
+}

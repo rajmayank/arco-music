@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#f7f4ee">
-  <meta name="description" content="Learn violin one note at a time. See your live pitch on the staff, find your fingers, and build confidence with Arco. Free to practice, private by design.">
+  <meta name="theme-color" content="#f8f5ef">
+  <meta name="description" content="Practice violin, viola or cello at your own pace. Hear the music, see your pitch on the staff, and find the next note on an interactive fingerboard.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Arco">
   <meta property="og:title" content="Arco · One note at a time">
-  <meta property="og:description" content="A calmer way to learn violin. See what you play, find the next note, and grow at your own pace. All in your browser.">
+  <meta property="og:description" content="Listen to a phrase, play along and see your pitch on the score. Guided practice for violin, viola and cello, right in your browser.">
   <meta property="og:image" content="./assets/og-image.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
@@ -16,7 +16,7 @@
   <meta property="og:image:alt" content="Arco violin practice: compare an amber target note with your faded teal live note on the staff, then follow the fingerboard guide.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Arco · One note at a time">
-  <meta name="twitter:description" content="See your sound. Find your fingers. Learn violin with private, live feedback in your browser.">
+  <meta name="twitter:description" content="Practice violin, viola or cello with guided exercises and live pitch feedback in your browser.">
   <meta name="twitter:image" content="./assets/og-image.png">
   <meta name="twitter:image:alt" content="A violin practice studio with amber target notes, live teal pitch feedback, and a fingerboard guide.">
   <title>Arco · One note at a time</title>
@@ -24,9 +24,13 @@
     (()=>{let preference='system';try{preference=localStorage.getItem('arco-theme')||'system';}catch{}const dark=preference==='dark'||(!['light','dark'].includes(preference)&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=dark?'dark':'light';document.documentElement.style.colorScheme=dark?'dark':'light';})();
   </script>
   <link rel="icon" href="./favicon.svg?v=bridge" type="image/svg+xml">
+  <link rel="preload" as="font" crossorigin href="./assets/fonts/dm-sans.woff2" type="font/woff2">
+  <link rel="preload" as="font" crossorigin href="./assets/fonts/newsreader.woff2" type="font/woff2">
+  <link rel="stylesheet" href="./theme.css">
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./layout.css">
-  <link rel="stylesheet" href="./theme.css">
+  <link rel="stylesheet" href="./progress.css">
+  <link rel="stylesheet" href="./landscape.css">
 </head>
 <body>
   <div id="app"></div>

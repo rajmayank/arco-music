@@ -1,0 +1,122 @@
+/* Two engravings frame the music. The paper in each print blends into
+   the page, leaving the notation and instrument on their own surfaces. */
+.shell {
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  min-height: 100svh;
+  overflow-x: clip;
+  background: var(--page-bg);
+  display: flow-root;
+}
+
+.landscape,
+.shell:not(.focused)::after,
+.page-heading::before {
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  filter: saturate(.72) contrast(1.08) brightness(1.085);
+}
+[data-theme=dark] .landscape,
+[data-theme=dark] .shell:not(.focused)::after,
+[data-theme=dark] .page-heading::before {
+  mix-blend-mode: screen;
+  filter: grayscale(1) invert(1) contrast(1.16) sepia(1) brightness(.88);
+}
+
+/* Let the lake reach the outer edge even when the score has a max width.
+   The shoreline is level with the top of the score. */
+.page-heading { position: relative; }
+.page-heading::before { content: ''; }
+.lesson-heading .landscape,
+.page-heading::before {
+  position: absolute;
+  z-index: -1;
+  right: calc((100% - 100cqw) / 2);
+  top: -28%;
+  height: 172%;
+  aspect-ratio: 3.78;
+  max-width: 93cqw;
+  background: url('./assets/lake.jpg') right center / 100% 100% no-repeat;
+  mask-image: linear-gradient(90deg, transparent, #0005 22%, #000 46%),
+    linear-gradient(0deg, transparent 1%, #000 30%, #000 76%, transparent 84%);
+  mask-composite: intersect;
+}
+.page-heading::before {
+  top: -57px;
+  height: 210px;
+  opacity: .75;
+}
+.page-heading p, .lesson-copy h1 button, .change-note {
+  text-shadow: 0 0 6px var(--page-bg), 0 0 14px var(--page-bg);
+}
+.journal:has(.journal-empty) .page-heading::before { content: none; }
+.page-heading .journal-actions { background: var(--page-bg); border-radius: 30px; }
+@media (min-width: 801px) and (max-height: 800px) {
+  .lesson-heading .landscape { aspect-ratio: 4; }
+}
+
+/* Keep a quiet centre for the controls. The boat sits just below the guide. */
+.shell:not(.focused)::after {
+  --margin: max(var(--gutter), (100% - var(--content)) / 2);
+  --quiet: max(4px, var(--margin) - 50px);
+  --clear: calc(var(--margin) + 15px);
+  content: '';
+  position: absolute;
+  z-index: -1;
+  bottom: 0;
+  inset-inline: 0;
+  height: min(78%, 48cqw, 795px);
+  background: url('./assets/shore.jpg') center bottom / 100% 100% no-repeat;
+  opacity: .67;
+  mask-image: linear-gradient(90deg, black var(--quiet), transparent var(--clear),
+    transparent calc(100% - var(--clear)), black calc(100% - var(--quiet))),
+    linear-gradient(to top, black 0 122px, transparent 166px);
+}
+[data-theme=light] .shell:not(.focused)::after {
+  filter: saturate(.55) contrast(1.18) brightness(1.12);
+}
+.shell:not(.focused) footer { margin-block: clamp(64px, 6.5vw, 100px) 70px; }
+
+@media (min-width: 1181px) {
+  .lesson-heading .landscape, .page-heading::before {
+    mask-image: linear-gradient(90deg, transparent, #0006 18%, #000 41%, #000 93%, transparent),
+      linear-gradient(0deg, transparent 1%, #000 28%, #000 76%, transparent 84%);
+    right: max(calc((100% - 100cqw) / 2), -114px);
+  }
+}
+@media (max-width: 800px) {
+  .lesson-heading .landscape, .page-heading::before {
+    width: 82cqw;
+    mask-image: linear-gradient(90deg, transparent 8%, #0002 28%, #000 58%),
+      linear-gradient(0deg, transparent, black 30%, black 76%, transparent 84%);
+  }
+  .page-heading::before { top: -30px; height: 139px; }
+  .shell:not(.focused) footer { margin-block: 45px 43px; }
+  .shell:not(.focused)::after {
+    height: 42cqw;
+    mask-image: linear-gradient(to top, black 0 67px, transparent 108px),
+      linear-gradient(90deg, #000b, transparent 6%, transparent 94%, #0009);
+  }
+}
+@media (max-width: 540px) {
+  .lesson-heading .landscape, .page-heading::before {
+    width: 79cqw;
+    background-size: auto 100%;
+    background-position: 85% center;
+    mask-image: linear-gradient(90deg, transparent 13%, #0002 40%, black 76%),
+      linear-gradient(0deg, transparent, black 29%, black 73%, transparent 84%);
+  }
+  .page-heading::before { opacity: .6; height: 118px; }
+  .page-heading p { color: var(--soft-ink); font-size: 14px; }
+  .shell:not(.focused) footer { margin-block: 46px 38px; }
+  .shell:not(.focused)::after {
+    opacity: .78;
+    height: clamp(118px, 38cqw, 178px);
+    mask-image: linear-gradient(to top, black 0 67px, transparent 108px),
+      linear-gradient(90deg, #0008, transparent 6%, transparent 94%, #0007);
+  }
+}
+@media (forced-colors: active) {
+  .shell:not(.focused)::after, .page-heading::before, .landscape { display: none; }
+}

@@ -76,6 +76,37 @@ export function detectPitch(samples, sampleRate, options = {}) {
   return { frequency, confidence: Math.max(0, Math.min(1, 1 - normalized[candidate])), rms };
 }
 
+// A pluck starts bright and settles onto a round, stable fundamental. Give the
+// low strings stronger upper partials so they carry on small speakers, too.
+function pluckedString(context, frequency, duration) {
+  const rate = context.sampleRate;
+  const buffer = context.createBuffer(1, Math.round(duration * rate), rate);
+  const samples = buffer.getChannelData(0);
+  const bass = Math.max(0, Math.min(1, Math.log2(330 / frequency) / 2));
+  const level = 0.19 * Math.min(1.4, (360 / frequency) ** 0.22);
+  const partials = [1, 0.46 + 0.18 * bass, 0.24 + 0.21 * bass, 0.13, 0.07, 0.03, 0.035, 0.02];
+  for (let h = 1; h <= partials.length && h * frequency < rate / 2; h++) {
+    // Rotate a damped sinusoid per harmonic without doing trigonometry in
+    // the sample loop. The shorter-lived harmonics give the attack its bite.
+    const angle = 2 * Math.PI * frequency * h / rate;
+    const decay = Math.exp(-(1.5 + (h - 1) ** 1.45) / rate);
+    const scale = 2 * Math.cos(angle) * decay;
+    const loss = decay * decay;
+    let previous = 0, current = level * partials[h - 1] * Math.sin(angle);
+    for (let i = 1; i < samples.length; i++) {
+      samples[i] += current;
+      const next = scale * current - loss * previous;
+      previous = current;
+      current = next;
+    }
+  }
+  const attack = Math.round(0.009 * rate);
+  const release = Math.min(Math.floor(samples.length / 3), Math.round(0.16 * rate));
+  for (let i = 0; i < attack; i++) samples[i] *= 0.5 - 0.5 * Math.cos(Math.PI * i / attack);
+  for (let i = 0; i < release; i++) samples[samples.length - 1 - i] *= 0.5 - 0.5 * Math.cos(Math.PI * i / release);
+  return buffer;
+}
+
 export class AudioEngine {
   constructor() {
     this._context = null;
@@ -87,6 +118,8 @@ export class AudioEngine {
     this._running = false;
     this._threshold = 0.008;
     this._toneUntil = 0;
+    this._toneGeneration = 0;
+    this._reference = null;
     this._outputs = new Set();
     this._metronomeTimer = null;
     this._metronomeGeneration = 0;
@@ -95,7 +128,7 @@ export class AudioEngine {
   }
 
   get isRunning() { return this._running; }
-  get isPlayingTone() { return performance.now() < this._toneUntil; }
+  get isPlayingTone() { return this._context?.state === 'running' && this._context.currentTime < this._toneUntil; }
 
   setThreshold(value) {
     if (Number.isFinite(value)) this._threshold = Math.max(0.001, Math.min(0.1, value));
@@ -209,6 +242,7 @@ export class AudioEngine {
     this._source = null;
     this._analyser = null;
     this.stopMetronome();
+    this.stopTone();
     for (const oscillator of this._outputs) {
       try { oscillator.stop(); } catch { /* Already ended. */ }
       oscillator.disconnect();
@@ -221,7 +255,7 @@ export class AudioEngine {
     if (context && context.state !== 'closed') context.close().catch(() => {});
   }
 
-  _scheduleTone(context, frequency, start, duration, volume = 0.14) {
+  _scheduleClick(context, frequency, start, duration, volume) {
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     oscillator.type = 'sine';
@@ -239,13 +273,45 @@ export class AudioEngine {
   }
 
   async playTone(frequency, duration = 1.3) {
-    if (!Number.isFinite(frequency) || frequency < 20 || frequency > 10000) return;
+    if (!Number.isFinite(frequency) || frequency < 20 || frequency > 10000 || !Number.isFinite(duration)) return;
+    this.stopTone();
+    const generation = this._toneGeneration;
     const context = this._ensureContext();
     await context.resume();
-    if (context !== this._context) return;
-    const seconds = Math.max(0.1, Math.min(5, duration));
-    this._toneUntil = performance.now() + (seconds + 0.4) * 1000;
-    this._scheduleTone(context, frequency, context.currentTime + 0.01, seconds);
+    if (context !== this._context || generation !== this._toneGeneration) return;
+    const source = context.createBufferSource();
+    source.buffer = pluckedString(context, frequency, Math.max(0.1, Math.min(5, duration)));
+    const gain = context.createGain();
+    source.connect(gain);
+    gain.connect(context.destination);
+    source.onended = () => {
+      if (this._reference?.source === source) this._reference = null;
+      source.disconnect();
+      gain.disconnect();
+    };
+    const start = context.currentTime + 0.01;
+    source.start(start);
+    this._reference = { source, gain };
+    this._toneUntil = start + source.buffer.duration + this._micGuard(context);
+  }
+
+  _micGuard(context) {
+    // The analyser retains a window of old samples after playback finishes.
+    return this._running ? this._analyser.fftSize / context.sampleRate + (context.outputLatency || 0) + 0.08 : 0;
+  }
+
+  stopTone() {
+    // Invalidate requests still waiting for browser audio activation.
+    this._toneGeneration++;
+    if (!this._reference) return;
+    const { source, gain } = this._reference;
+    this._reference = null;
+    const now = this._context.currentTime;
+    const end = now + 0.012;
+    gain.gain.setValueAtTime(1, now);
+    gain.gain.linearRampToValueAtTime(0, end);
+    source.stop(end);
+    this._toneUntil = Math.min(this._toneUntil, end + this._micGuard(this._context));
   }
 
   async startMetronome(bpm = 60) {
@@ -262,7 +328,7 @@ export class AudioEngine {
       // Background tabs throttle timers. Resume with one beat, never a burst.
       if (nextBeat < context.currentTime) nextBeat = context.currentTime + 0.02;
       while (nextBeat < context.currentTime + 0.1) {
-        this._scheduleTone(context, beat % 4 === 0 ? 1500 : 1000, nextBeat, 0.035, 0.10);
+        this._scheduleClick(context, beat % 4 === 0 ? 1500 : 1000, nextBeat, 0.035, 0.10);
         nextBeat += 60 / tempo;
         beat++;
       }

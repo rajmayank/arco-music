@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { detectPitch } from '../web/js/audio.js';
+import { AudioEngine, detectPitch } from '../web/js/audio.js';
 
 function tone(frequency, { rate = 48000, amplitude = 0.3, harmonics = [1], length = 4096, noise = 0 } = {}) {
   let seed = 81723;
@@ -62,4 +62,62 @@ test('extended engine range resolves low cello fundamentals without octave foldi
       assert.ok(Math.abs(1200 * Math.log2(result.frequency / frequency)) < 5);
     }
   }
+});
+
+// Capture the PCM we hand to Web Audio, without depending on an audio device.
+function referencePlayer() {
+  const started = [];
+  const context = {
+    sampleRate: 48000, currentTime: 0, state: 'running', resume() {},
+    createBuffer(_, length, rate) {
+      const samples = new Float32Array(length);
+      return { duration: length / rate, getChannelData: () => samples };
+    },
+    createGain: () => ({ connect() {}, disconnect() {}, gain: { setValueAtTime() {}, linearRampToValueAtTime() {} } }),
+    createBufferSource: () => ({
+      connect() {}, disconnect() {},
+      start() { started.push(this); },
+      stop(at) { this.stoppedAt = at; },
+    }),
+  };
+  const audio = new AudioEngine();
+  audio._context = context;
+  return { audio, context, started };
+}
+
+test('reference notes have the requested pitch, clean endpoints and headroom', async () => {
+  const { audio, context, started } = referencePlayer();
+  for (const frequency of [65.4064, 196, 293.6648, 440, 659.2551, 987.7666]) {
+    await audio.playTone(frequency, 0.55);
+    const pcm = started.at(-1).buffer.getChannelData(0);
+    const result = detectPitch(pcm.subarray(0, 8192), context.sampleRate, { minFrequency: 55 });
+    assert.ok(Math.abs(1200 * Math.log2(result.frequency / frequency)) < 2);
+    assert.ok(result.confidence > 0.95 && result.rms > 0.05);
+    assert.ok(pcm.every(sample => Math.abs(sample) < 1));
+    assert.ok(pcm[0] === 0 && pcm.at(-1) === 0);
+  }
+});
+
+test('rapid auditions replace pending notes and stop early without closing the mic', async () => {
+  const { audio, context, started } = referencePlayer();
+  audio._running = true;
+  audio._analyser = { fftSize: 8192 };
+  const pending = audio.playTone(440);
+  audio.stopTone();
+  await pending;
+  assert.equal(started.length, 0);
+  await Promise.all([audio.playTone(220), audio.playTone(440)]);
+  assert.equal(started.length, 1);
+  context.currentTime = 0.1;
+  await audio.playTone(293.6648);
+  assert.ok(started[0].stoppedAt < 0.13);
+  started[0].onended();
+  context.currentTime = 0.2;
+  audio.stopTone();
+  assert.ok(started[1].stoppedAt < 0.23);
+  context.currentTime = 0.35;
+  assert.ok(audio.isPlayingTone, 'the analyser may still contain speaker audio');
+  context.currentTime = 0.6;
+  assert.equal(audio.isPlayingTone, false);
+  assert.ok(audio.isRunning);
 });

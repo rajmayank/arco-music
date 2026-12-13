@@ -31,11 +31,13 @@ export class PracticeSession {
     if (!Array.isArray(sequence) || !sequence.length || sequence.some(note => !Number.isInteger(note) || note < 0 || note > 127)) {
       throw new TypeError('sequence must contain one or more MIDI note numbers.');
     }
-    if (!Number.isFinite(duration) || duration <= 0) throw new RangeError('duration must be positive seconds.');
+    if (!(duration === null && !repeat) && (!Number.isFinite(duration) || duration <= 0)) {
+      throw new RangeError('Use positive seconds, or null for one untimed round.');
+    }
     if (!Number.isFinite(tolerance) || tolerance <= 0 || tolerance > 100) throw new RangeError('tolerance must be between 0 and 100 cents.');
     if (!Number.isFinite(holdMs) || holdMs <= 0) throw new RangeError('holdMs must be positive milliseconds.');
     this.#sequence = [...sequence];
-    this.#durationMs = duration * 1000;
+    this.#durationMs = duration === null ? Infinity : duration * 1000;
     this.#tolerance = tolerance;
     this.#holdMs = holdMs;
     this.#repeat = Boolean(repeat);
@@ -208,11 +210,11 @@ export class PracticeSession {
       streak: this.#streak,
       bestStreak: this.#bestStreak,
       elapsed: elapsedMs / 1000,
-      remaining: Math.max(0, this.#durationMs - elapsedMs) / 1000,
+      remaining: this.#durationMs === Infinity ? null : Math.max(0, this.#durationMs - elapsedMs) / 1000,
       npm: elapsedMs > 0 ? this.#hits * 60000 / elapsedMs : 0,
       accuracy: this.#voicedMs > 0 ? this.#accurateMs / this.#voicedMs * 100 : null,
       holdProgress: this.#holdStart !== null && this.#state === 'running' ? Math.min(1, Math.max(0, now - this.#holdStart) / this.#holdMs) : 0,
-      progress: elapsedMs / this.#durationMs,
+      progress: this.#durationMs === Infinity ? this.#hits / this.#sequence.length : elapsedMs / this.#durationMs,
       finished: this.#state === 'finished',
       results: this.#results.map(result => ({ ...result })),
       releaseRequired: this.#releaseRequired,
