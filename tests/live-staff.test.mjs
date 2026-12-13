@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {renderStaff} from '../web/js/visuals.js';
+import {getSequence} from '../web/js/music.js';
 
 function attributes(svg, selector) {
   const tag = svg.match(new RegExp(`<[^>]*\\b${selector}[^>]*>`))?.[0];
@@ -81,4 +82,45 @@ test('compact staff preserves readable spacing and fits the final live note', ()
   assert.ok(head(svg).x+40<460);
   assert.equal((svg.match(/data-target-head/g)||[]).length,1);
   assert.match(svg,/Current note A4/);
+});
+
+test('an interactive phrase keeps notes in place and auditions the written octave', () => {
+  const notes = getSequence('d-major');
+  for (const [layout, count] of [[{}, 8], [{medium: true}, 5], [{compact: true}, 3]]) {
+    let firstPage;
+    for (let activeIndex = 0; activeIndex < notes.length; activeIndex++) {
+      const svg = renderStaff({...layout, notes, activeIndex, interactive: true});
+      const slots = [...svg.matchAll(/data-score-index="(\d+)" data-score-midi="(\d+)"/g)]
+        .map(([, index, midi]) => [Number(index), Number(midi)]);
+      assert.equal(slots.length, count);
+      assert.ok(slots.some(([i]) => i === activeIndex));
+      for (const [i, midi] of slots) assert.equal(midi, notes[i]);
+      if (!activeIndex) firstPage = slots;
+      if (activeIndex < count) assert.deepEqual(slots, firstPage);
+      assert.equal((svg.match(/role="button"/g) || []).length, count);
+    }
+  }
+});
+
+test('auditioning a later note does not mark earlier notes as completed', () => {
+  const notes = getSequence('open-strings');
+  const preview = renderStaff({notes, activeIndex:4, playedUntil:0});
+  assert.doesNotMatch(preview, /is-done/);
+  assert.match(preview, /Current note E5/);
+  const paused = renderStaff({notes, activeIndex:4, playedUntil:2});
+  assert.equal((paused.match(/is-done/g) || []).length, 2);
+});
+
+test('all eight open strings fit on the full staff and moving pitch keeps its bounds stable', () => {
+  for (const instrument of ['violin', 'viola', 'cello']) {
+    const notes = getSequence('open-strings', instrument);
+    const score = renderStaff({instrument, notes, interactive: true});
+    assert.equal((score.match(/data-score-midi/g) || []).length, 8);
+    for (const midi of notes) {
+      const low = renderStaff({instrument, notes, detectedNote: {midi, cents: -45}});
+      const high = renderStaff({instrument, notes, detectedNote: {midi, cents: 45}});
+      assert.deepEqual(viewBounds(low), viewBounds(high));
+      assert.deepEqual(viewBounds(low), viewBounds(score));
+    }
+  }
 });

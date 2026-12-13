@@ -146,5 +146,31 @@ test('constructor rejects unusable configuration', () => {
   assert.throws(() => new PracticeSession({ sequence: [] }), TypeError);
   assert.throws(() => new PracticeSession({ sequence: [128] }), TypeError);
   assert.throws(() => new PracticeSession({ duration: 0 }), RangeError);
+  assert.throws(() => new PracticeSession({ duration: null }), RangeError);
   assert.throws(() => new PracticeSession({ holdMs: 0 }), RangeError);
+});
+
+test('an untimed round tracks notes and pace without imposing a time limit', () => {
+  const session = new PracticeSession({ sequence: [55, 62], repeat: false, duration: null });
+  session.start(0);
+  const halfway = hold(session, 55, 0, 350);
+  assert.equal(halfway.remaining, null);
+  assert.equal(halfway.progress, 0.5);
+  assert.equal(session.snapshot(600000).finished, false);
+  const final = hold(session, 62, 600000, 600350);
+  assert.equal(final.progress, 1);
+  assert.equal(final.finished, true);
+  assert.equal(final.remaining, null);
+  assert.equal(final.elapsed, 600.35);
+  assert.equal(final.npm, 2 * 60000 / 600350);
+});
+
+test('pausing at the deadline keeps the final snapshot', () => {
+  const session = new PracticeSession({ duration: 1 });
+  session.start(0);
+  hold(session, 69, 0, 350);
+  const end = session.pause(1001);
+  assert.equal(end.finished, true);
+  assert.equal(end.hits, 1);
+  assert.equal(end.remaining, 0);
 });

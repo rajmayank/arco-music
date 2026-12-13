@@ -25,7 +25,7 @@ function applyTheme() {
   const theme = resolvedTheme();
   document.documentElement.dataset.theme = theme;
   document.documentElement.style.colorScheme = theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#171513' : '#f7f4ee');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#191715' : '#f8f5ef');
   window.dispatchEvent(new CustomEvent('arco-theme-change', {detail: {preference, theme}}));
   return theme;
 }

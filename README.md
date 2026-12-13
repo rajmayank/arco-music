@@ -15,10 +15,12 @@ Private by design. Frontend-only. Self-hostable. Your sound stays on your device
 ## What you can do
 
 - **See what you play.** A translucent live note appears beside your target on the staff, with accidentals, ledger lines, and clear pitch guidance.
-- **Practice one note at a time.** Work through scales, familiar melodies, and focused drills. Hold a note steadily to move on automatically.
+- **Hear the phrase first.** Listen to a whole exercise or tap one written note to hear it and see where to play it.
+- **Play at your pace.** Try an untimed round, a short timed practice, or a single-note drill. Hold each pitch steadily to advance.
 - **Get in tune.** Use the chromatic tuner, reference tones, and adjustable concert pitch.
 - **Find your next note.** Instrument profiles provide clefs, ranges, and suggested string and finger positions.
-- **Build a habit.** Short sessions track notes played, notes per minute, and pitch accuracy. Review your history or export it as JSON.
+- **Work on a tricky change.** When a change takes longer than the others, practice those two notes together and return to the full phrase.
+- **Build a habit.** Review the last seven days, pitch accuracy and notes per minute in your journal. Replay a session or export your history as JSON.
 - **Make it yours.** Warm light and dark themes, an optional metronome, keyboard controls, and listening settings that stay out of the way until needed.
 
 No account, API key, backend, or external service is required. The app uses native JavaScript modules, SVG, Canvas, and the Web Audio API, with no package dependencies.
@@ -39,13 +41,13 @@ Use the local server rather than opening `index.html` directly: the app uses ES 
 
 ## Your first session
 
-1. Open **Settings** and choose your instrument and session length.
-2. Visit **Tune**, enable the microphone, and play a single steady note. Use a reference tone if needed.
-3. Open **Practice**, choose an exercise, and press **Start practice**.
-4. Match the amber note. Your detected pitch appears alongside it. Hold the note steadily and the next target appears automatically.
-5. For repeated notes, leave a brief silence between them. Review your session in **Progress** when finished.
+1. Pick your instrument at the top of the page. Open **Tuner** to check an open string against a reference pitch.
+2. In **Practice**, start with **Open strings** or tap the title to pick a different exercise. Press **Listen** to hear the phrase.
+3. Choose **One round** to take your time or keep the one-minute warm-up. Press **Start practice** and allow microphone access. Timing starts with your first clear note.
+4. Match the amber note. Your pitch appears in blue on the same staff. Follow the arrow until the notes meet, then hold steady. Leave a brief silence before a repeated note.
+5. Review the recap. If you completed at least two different pitch changes and one took 1.5 seconds or more, Arco offers an exercise built from the longest change. **Progress** keeps your journal on this device.
 
-To explore without microphone access, choose **Try without a microphone**, select a simulated pitch, and press **Show pitch**. Demo sessions stay separate from practice history.
+To explore without microphone access, choose **Try demo** or **Try without a microphone**. The demo starts a little high, corrects itself, then plays the phrase. Change the simulated pitch to explore the feedback. Demo sessions stay separate from practice history.
 
 **Settings → Fine-tune listening** contains pitch tolerance, hold duration, background-noise filtering, reference pitch, microphone input, and detailed readings. Use headphones when playing reference tones or the metronome so the microphone hears your instrument clearly.
 
@@ -53,9 +55,10 @@ To explore without microphone access, choose **Try without a microphone**, selec
 | --- | --- |
 | `Space` | Start or pause practice, when focus is outside a control |
 | `H` | Hear the target note |
-| `Escape` | Close a dialog |
+| `F` | Toggle focus mode for a larger score |
+| `Escape` | Close a dialog, exit focus mode or stop listening |
 
-Opening settings, switching sections, hiding the tab, or playing a reference tone pauses an active session.
+Opening settings, switching sections, hiding the tab, or playing a reference tone pauses an active session. Arco requests a screen wake lock during practice when supported. Pausing or finishing releases it.
 
 ## Self-host
 
@@ -114,18 +117,25 @@ Help shape a practice companion for more instruments. Instrument profiles, exerc
 
 ```text
 web/
-  index.html, styles.css, layout.css, theme.css
-  assets/          Branding and social preview
+  index.html, styles.css, layout.css, theme.css, progress.css, landscape.css
+  assets/          Artwork, locally hosted fonts, licenses and social preview
   js/
     app.js         Interface, microphone coordination, local history
     audio.js       Web Audio, YIN pitch detection, tones, metronome
     music.js       Instrument profiles, pitch conversions, exercises
-    visuals.js     Staff notation and instrument guides
+    visuals.js     Staff notation and live pitch overlay
+    fingerboard.js Interactive string and finger guides
+    coach.js       Pitch feedback and practice hints
+    screens.js     Exercise library, note picker, tuner and help
+    progress.js    Practice journal and next steps
+    transitions.js Timing analysis and two-note exercises
+    icons.js       Interface icons
     session.js     Practice timing and note validation
     theme.js       Theme preferences
 scripts/
   serve.mjs        Local static server
   build.mjs        Dependency-free static build
+  check.mjs        JavaScript syntax checks
 tests/             Pitch, notation, music mapping, and session checks
 docs/              Repository visuals
 ```
@@ -136,4 +146,4 @@ Changes to `main` require a pull request, a passing `check`, and owner review. T
 
 ## License
 
-[Apache License 2.0](LICENSE).
+[Apache License 2.0](LICENSE). The bundled [DM Sans](web/assets/fonts/dm-sans-LICENSE.txt), [Newsreader](web/assets/fonts/newsreader-LICENSE.txt) and [Bravura notation outlines](web/assets/licenses/Bravura-OFL.txt) use the SIL Open Font License.
