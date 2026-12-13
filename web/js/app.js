@@ -76,6 +76,14 @@ audio.setThreshold(settings.threshold);
 
 const $ = (selector) => document.querySelector(selector);
 const app = $('#app');
+const measurementId = $('meta[name="arco-ga4"]')?.content;
+let practiceStarted;
+if (measurementId) {
+  // Optional measurement must never block the practice studio or microphone.
+  import('./analytics.js')
+    .then(({ startAnalytics }) => { practiceStarted = startAnalytics(window, measurementId); })
+    .catch(() => {});
+}
 const film = $('.film');
 const player = film.querySelector('video');
 const filmPlay = film.querySelector('.film-play');
@@ -727,6 +735,7 @@ function processFrame(frame) {
       : null;
   if (armed && lastNote && !modal && !document.hidden) {
     begin();
+    if (!demo) practiceStarted?.(settings.instrument);
     beat();
     render();
   }
