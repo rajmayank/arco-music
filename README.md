@@ -1,10 +1,10 @@
-![Arco: One note at a time. A music practice studio in your browser.](docs/arco-banner.png)
+[![Watch First Light, Arco’s 36-second launch film. A violin traced in gold beside the Arco bridge.](web/assets/film/first-light.jpg)](https://arco.apps.mayankraj.com/#film)
+
+**[▶ Watch First Light · 36 seconds](https://arco.apps.mayankraj.com/#film)** · [Vertical cut](https://arco.apps.mayankraj.com/#film-vertical) · [Try Arco](https://arco.apps.mayankraj.com/)
 
 # Arco
 
 **See your sound. Find your pitch. Make every practice count.**
-
-[Try Arco](https://arco.apps.mayankraj.com/)
 
 Arco is a music practice studio in your browser. Play a note, see it appear on the staff, and follow a small challenge at your own pace. Live feedback, guided exercises, and a calm interface help turn repetition into progress.
 
@@ -83,6 +83,8 @@ npm run preview
 Set `PORT=8080` to change the port. The local server binds to loopback by default. `HOST=0.0.0.0` exposes it to your network, but other devices still need HTTPS for microphone access.
 
 Your host must serve `.js` files with a JavaScript content type and allow microphone access. If embedding the app, the parent page must also permit microphone use.
+
+The launch film comes in [landscape](web/assets/film/first-light.mp4) and [portrait](web/assets/film/first-light-vertical.mp4). Serve these files as `video/mp4` with byte-range support for seeking. Arco only loads the selected video when you press play.
 
 <details>
 <summary>Example Nginx configuration</summary>
